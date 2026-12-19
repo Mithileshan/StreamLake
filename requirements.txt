@@ -1,0 +1,7 @@
+pyspark==3.5.5
+delta-spark==3.2.1
+confluent-kafka==2.6.1
+boto3==1.35.99
+streamlit==1.41.1
+pandas==2.2.3
+pytest==8.3.4
