@@ -125,8 +125,13 @@ def run_bronze(spark, cfg):
 
 # --------------------------------------------------------------------------- Silver
 def reason_expression(j):
+    # Spark permissive from_json yields null fields for malformed payloads; detect a
+    # structurally empty parse as malformed JSON before reporting missing fields.
+    unparseable = j.isNull() | (
+        j.event_id.isNull() & j.event_type.isNull() & j.event_time.isNull() & j.customer_id.isNull()
+    )
     checks = [
-        ("malformed_json", j.isNull()),
+        ("malformed_json", unparseable),
         ("missing_event_id", F.trim(F.coalesce(j.event_id, F.lit(""))) == ""),
         ("invalid_event_id", ~F.col("j.event_id").rlike("^[A-Za-z0-9_-]{4,80}$")),
         ("unknown_event_type", ~j.event_type.isin(*EVENT_TYPES)),
