@@ -28,6 +28,7 @@ from src.schemas.events import EVENT_SCHEMA
 DELTA_PACKAGE = "io.delta:delta-spark_2.12:3.2.1"
 HADOOP_AWS = "org.apache.hadoop:hadoop-aws:3.3.4"
 AWS_SDK = "com.amazonaws:aws-java-sdk-bundle:1.12.262"
+KAFKA_PACKAGE = "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.5"
 SALES_EVENTS = ("order_created", "payment_captured", "refund_issued", "shipment_created")
 
 
@@ -55,7 +56,7 @@ def build_spark(cfg):
         .config("spark.hadoop.fs.s3a.connection.timeout", "5000")
         .config("spark.delta.logStore.class", "org.apache.spark.sql.delta.storage.S3SingleDriverLogStore")
     )
-    spark = configure_spark_with_delta_pip(builder, extra_packages=[HADOOP_AWS, AWS_SDK]).getOrCreate()
+    spark = configure_spark_with_delta_pip(builder, extra_packages=[HADOOP_AWS, AWS_SDK, KAFKA_PACKAGE]).getOrCreate()
     spark.sparkContext.setLogLevel("WARN")
     return spark
 
