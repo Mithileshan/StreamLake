@@ -38,6 +38,10 @@ jobs:
         run: docker compose run --rm spark python -m benchmarks.run --events "${{ github.event.inputs.benchmark_events || '10000' }}" --seed 42
       - name: Start dashboard with pipeline exports
         run: docker compose up -d --wait dashboard
+      - name: Setup Python for screenshot capture
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Capture dashboard screenshot
         run: |
           python -m pip install --quiet playwright==1.49.0
