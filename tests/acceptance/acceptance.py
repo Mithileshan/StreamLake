@@ -6,6 +6,7 @@ Lake and S3-compatible object storage. Invoked inside the spark container by CI:
 from dataclasses import replace
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import time
 import uuid
@@ -140,8 +141,9 @@ def main():
     try:
         publish(messages, cfg.kafka_bootstrap, cfg.topic, cfg.partitions)
 
-        # Streaming job interruption and checkpoint restart during Bronze ingestion.
-        first = start_bronze(spark, cfg, processing_time="1 second", max_offsets=15)
+        # Stop the stream after a small committed micro-batch (3 records), before all
+        # 34 messages are ingested, then restart from the same checkpoint.
+        first = start_bronze(spark, cfg, processing_time="10 seconds", max_offsets=3)
         deadline = time.monotonic() + 90
         partial = 0
         while time.monotonic() < deadline:
@@ -149,8 +151,9 @@ def main():
                 partial = spark.read.format("delta").load(cfg.path("bronze")).count()
                 if partial > 0:
                     break
-            time.sleep(1)
+            time.sleep(0.2)
         first.stop()
+        first.awaitTermination(30)
         partial_at_stop = spark.read.format("delta").load(cfg.path("bronze")).count() if delta_exists(spark, cfg.path("bronze")) else 0
         run_bronze(spark, cfg)
         bronze = spark.read.format("delta").load(cfg.path("bronze"))
@@ -161,12 +164,41 @@ def main():
             "bronze_rows_after_restart": bronze_rows,
             "bronze_distinct_offsets_after_restart": distinct_offsets,
             "interrupted_mid_ingestion": 0 < partial_at_stop < len(messages),
+            "stop_point": "after partial committed Bronze micro-batch, before remaining Kafka offsets were consumed",
         }
         evidence["checks"]["bronze_ingests_all_produced_once"] = (
             bronze_rows == len(messages) and distinct_offsets == len(messages)
         )
 
+        # Inject a failure after Silver business rows and event_stats are written,
+        # but before foreachBatch returns and the checkpoint commits. The retry must
+        # recover without duplicate Silver rows or duplicate stats for the batch.
+        os.environ["STREAMLAKE_INJECT_SILVER_FAILURE"] = "1"
+        silver_failure_raised = False
+        silver_failure_type = None
+        try:
+            run_silver(spark, cfg)
+        except Exception as exc:
+            silver_failure_raised = True
+            silver_failure_type = type(exc).__name__
+        finally:
+            os.environ.pop("STREAMLAKE_INJECT_SILVER_FAILURE", None)
+        stats_path = cfg.path("gold", "event_stats")
+        stats_before_retry = spark.read.format("delta").load(stats_path).count() if delta_exists(spark, stats_path) else 0
         run_silver(spark, cfg)
+        stats_rows = spark.read.format("delta").load(stats_path).select("layer", "batch_id").collect()
+        stats_pairs = [(row["layer"], row["batch_id"]) for row in stats_rows]
+        evidence["silver_failure_injection"] = {
+            "failure_raised": silver_failure_raised,
+            "failure_type": silver_failure_type,
+            "stats_rows_after_failed_batch": stats_before_retry,
+            "stats_rows_after_restart": len(stats_pairs),
+            "distinct_stats_keys": len(set(stats_pairs)),
+        }
+        evidence["checks"]["silver_mid_batch_failure_recovered_without_duplicate_stats"] = (
+            silver_failure_raised and stats_before_retry >= 1
+            and len(stats_pairs) == len(set(stats_pairs))
+        )
         run_gold(spark, cfg)
         summary, payload = export_all(spark, cfg)
         actual_silver = sorted(

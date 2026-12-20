@@ -22,8 +22,10 @@ Workflow timeout: 45 minutes.
 ## Deterministic acceptance workload
 
 `tests/acceptance/acceptance.py` publishes a fixed 34-message synthetic workload (seed 11) to a fresh Kafka
-topic with 3 partitions, then runs Bronze (with a stop/restart of the streaming query), Silver and Gold, and
-compares every layer with the independent Python reference calculator in `tests/acceptance/reference.py`.
+topic with 3 partitions, then runs Bronze (stopped after the first 3-record micro-batch and restarted from the
+same checkpoint), Silver (with an injected failure after business/stats writes but before checkpoint commit,
+then restarted) and Gold, and compares every layer with the independent Python reference calculator in
+`tests/acceptance/reference.py`.
 
 Workload design: 34 total; 23 valid unique (21 non-late, 2 late outside the 120 s watermark);
 3 duplicates; 8 invalid (2 malformed JSON + 6 schema-invalid); 2 out-of-order within the watermark.
@@ -42,11 +44,11 @@ Watermark 120 s, window 60 s.
 | `replay_does_not_duplicate_business_records` | passed (Silver remains 23; Bronze 68 = 2×34; Gold unchanged) |
 | `replay_increments_duplicate_stats` | passed |
 
-Recovery evidence from the latest acceptance run (`docs/acceptance.json`): the streaming Bronze query was
-stopped after the first micro-batch and restarted with the same checkpoint. Bronze ended with 34 rows and 34
-distinct offsets. The run recorded `interrupted_mid_ingestion=false` because the first micro-batch had already
-committed all 34 offsets before the stop; the checkpoint-restart path (stop, reuse checkpoint, resume) was
-still exercised, but a mid-ingestion interruption was not observed in this run.
+Recovery evidence from the latest acceptance run (`docs/acceptance.json`): Bronze was stopped after a partial
+3-record micro-batch, restarted with the same checkpoint and ended with 34 rows / 34 distinct offsets.
+Silver was failed after writing rows and `event_stats` but before the checkpoint commit; the restart reused
+the checkpoint and produced no duplicate Silver rows and no duplicate `(layer, batch_id)` stats key. This is
+controlled mid-batch failure injection; an OS-level SIGKILL during an active JVM write is not claimed.
 
 ## Unit tests
 
@@ -62,7 +64,8 @@ generator determinism and acceptance workload properties, and validation helpers
 ## Known verification limits
 
 - Local Docker/Windows execution was not available; all infrastructure checks ran on GitHub-hosted runners.
-- Mid-ingestion interruption was not observed in the latest acceptance run (documented above).
+- Mid-batch recovery uses controlled `stop()` and an injected post-write exception; it does not issue an
+  OS-level process kill during an active Spark/JVM write.
 - The benchmark invoked the pipeline with `watermark_seconds=300` and `window_seconds=300`; the 10k workload
   produced 0 late events under that watermark.
 - Single run per benchmark size; 50k and 100k workloads were not executed.

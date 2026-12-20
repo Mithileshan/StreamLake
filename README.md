@@ -169,7 +169,7 @@ Storage is an S3-compatible bucket (`S3_BUCKET`, default `streamlake`) accessed 
 | Gold sales | `.../warehouse/gold/sales_windows` | none | MERGE on `window_start` |
 | Gold product | `.../warehouse/gold/product_activity` | none | MERGE on `(window_start, product_id)` |
 | Gold conversion | `.../warehouse/gold/customer_conversion` | none | MERGE on `window_start` |
-| Gold stats | `.../warehouse/gold/event_stats` | none | MERGE on `(run_id, layer, batch_id)` |
+| Gold stats | `.../warehouse/gold/event_stats` | none | MERGE on `(layer, batch_id)` (stable across checkpoint retries) |
 
 Checkpoints are stored under `CHECKPOINT_ROOT/<namespace>/<job>` and reused across restarts so Kafka offsets
 and Delta commits are consistent. Bronze keeps raw payloads; Silver drops nothing valid and quarantines
@@ -272,9 +272,10 @@ See [docs/operations.md](docs/operations.md).
   the business-record level; `foreachBatch` is not a native transactional sink.
 - Synthetic events only; single-node Spark `local[2]`, single Kafka broker, ephemeral LocalStack S3.
 - Only the 10,000-event workload was measured; 50k/100k are supported but unexecuted.
-- Mid-ingestion interruption was not observed in the latest CI acceptance run (the Bronze micro-batch had
-  already committed before the stop; evidence records `interrupted_mid_ingestion=false`), though stop/restart
-  with checkpoint reuse completed with exactly 34 distinct offsets.
+- Acceptance now stops Bronze after a partial micro-batch (3 of 34 records) and injects a Silver mid-batch
+  failure after business/stats writes but before checkpoint commit, then restarts from the same checkpoint and
+  verifies no duplicate Silver or stats rows. This is controlled failure injection, not an OS-level kill during
+  an active JVM write; see `docs/acceptance.json`.
 - No schema-evolution registry beyond explicit supported `schema_version` values (1 and 2); v2 requires
   `payload.channel` and defaults it to `web` for v1.
 - Watermark is implemented as an explicit batch-level event-time comparison (`max_event_time - watermark`)

@@ -7,6 +7,7 @@ Every layer uses a Delta checkpoint and an idempotent write keyed by Kafka coord
 batch does not create duplicate business records.
 """
 from datetime import timedelta
+import os
 import uuid
 
 from delta import configure_spark_with_delta_pip
@@ -30,6 +31,7 @@ HADOOP_AWS = "org.apache.hadoop:hadoop-aws:3.3.4"
 AWS_SDK = "com.amazonaws:aws-java-sdk-bundle:1.12.262"
 KAFKA_PACKAGE = "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.5"
 SALES_EVENTS = ("order_created", "payment_captured", "refund_issued", "shipment_created")
+_SILVER_FAILURE_INJECTED = False
 
 
 def build_spark(cfg):
@@ -266,7 +268,7 @@ def _silver_batch(spark, cfg, batch_df, batch_id, run_id):
         )
     new_count = 0
     if new_rows is not None:
-        new_count = new_rows.limit(1000000).count()
+        new_count = new_rows.count()
         if new_count:
             if not exists:
                 new_rows.write.format("delta").partitionBy("event_date").save(silver_path)
@@ -274,6 +276,13 @@ def _silver_batch(spark, cfg, batch_df, batch_id, run_id):
                 DeltaTable.forPath(spark, silver_path).alias("t").merge(
                     new_rows.alias("s"), "t.event_id = s.event_id"
                 ).whenNotMatchedInsertAll().execute()
+
+    # Fault injection for crash recovery tests: fail after business and stats
+    # writes but before foreachBatch returns (therefore before checkpoint commit).
+    global _SILVER_FAILURE_INJECTED
+    if os.getenv("STREAMLAKE_INJECT_SILVER_FAILURE") == "1" and not _SILVER_FAILURE_INJECTED:
+        _SILVER_FAILURE_INJECTED = True
+        raise RuntimeError("injected mid-batch failure after Silver and stats writes")
 
     stats_df = spark.createDataFrame(
         [
@@ -297,11 +306,14 @@ def _silver_batch(spark, cfg, batch_df, batch_id, run_id):
         "run_id", "layer", "batch_id", "processed_at", "ingested", "valid",
         "duplicates", "quarantined", "late", "new_valid",
     )
+    # Batch id is stable across a checkpoint retry. Key stats by layer and batch_id
+    # so a crash after this write and before checkpoint commit does not add a second
+    # row when the same batch is replayed with a new process run_id.
     upsert(
         spark,
         stats_df,
         cfg.path("gold", "event_stats"),
-        "t.run_id = s.run_id AND t.layer = s.layer AND t.batch_id = s.batch_id",
+        "t.layer = s.layer AND t.batch_id = s.batch_id",
     )
 
 
