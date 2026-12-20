@@ -1,0 +1,140 @@
+{
+  "namespace": "acceptance-3efc7c1d",
+  "synthetic_data": true,
+  "workload_design": {
+    "total": 34,
+    "valid_unique": 23,
+    "non_late": 21,
+    "late_outside_watermark": 2,
+    "duplicates": 3,
+    "invalid": 8,
+    "malformed_json": 2,
+    "schema_invalid": 6,
+    "out_of_order_within_watermark": 2
+  },
+  "watermark_seconds": 120,
+  "window_seconds": 60,
+  "expected": {
+    "ingested": 34,
+    "valid_unique": 23,
+    "non_late": 21,
+    "late_outside_watermark": 2,
+    "duplicates": 3,
+    "quarantined": 8,
+    "quarantine_reasons": {
+      "invalid_amount": 1,
+      "malformed_json": 2,
+      "missing_channel_v2": 1,
+      "missing_event_id": 1,
+      "missing_order_id": 1,
+      "unknown_event_type": 1,
+      "unsupported_schema_version": 1
+    },
+    "sales_windows": {
+      "2026-01-01T00:05:00Z": {
+        "window_start": "2026-01-01T00:05:00Z",
+        "window_end": "2026-01-01T00:06:00Z",
+        "orders": 2,
+        "gross_revenue_cents": 5000,
+        "refund_cents": 0,
+        "net_revenue_cents": 5000
+      },
+      "2026-01-01T00:06:00Z": {
+        "window_start": "2026-01-01T00:06:00Z",
+        "window_end": "2026-01-01T00:07:00Z",
+        "orders": 3,
+        "gross_revenue_cents": 7000,
+        "refund_cents": 1200,
+        "net_revenue_cents": 5800
+      },
+      "2026-01-01T00:07:00Z": {
+        "window_start": "2026-01-01T00:07:00Z",
+        "window_end": "2026-01-01T00:08:00Z",
+        "orders": 1,
+        "gross_revenue_cents": 0,
+        "refund_cents": 0,
+        "net_revenue_cents": 0
+      }
+    }
+  },
+  "checks": {
+    "bronze_ingests_all_produced_once": true,
+    "silver_event_ids_match_independent_reference": true,
+    "silver_late_rows": true,
+    "quarantine_reasons_match_reference": true,
+    "silver_stats_counts": true,
+    "gold_sales_windows_match_reference": true,
+    "gold_product_activity_matches_reference": true,
+    "gold_customer_conversion_matches_reference": true,
+    "replay_does_not_duplicate_business_records": true,
+    "replay_increments_duplicate_stats": true
+  },
+  "recovery": {
+    "bronze_rows_after_interrupt": 34,
+    "bronze_rows_after_restart": 34,
+    "bronze_distinct_offsets_after_restart": 34,
+    "interrupted_mid_ingestion": false
+  },
+  "run1": {
+    "summary": {
+      "namespace": "acceptance-3efc7c1d",
+      "synthetic_data": true,
+      "window_seconds": 60,
+      "watermark_seconds": 120,
+      "layers": {
+        "bronze_rows": 34,
+        "bronze_distinct_offsets": 34,
+        "silver_rows": 23,
+        "silver_late_rows": 2,
+        "quarantine_rows": 8
+      },
+      "quarantine_reasons": {
+        "invalid_amount": 1,
+        "malformed_json": 2,
+        "missing_channel_v2": 1,
+        "missing_event_id": 1,
+        "missing_order_id": 1,
+        "unknown_event_type": 1,
+        "unsupported_schema_version": 1
+      },
+      "processing_stats": {
+        "batches": 1,
+        "ingested": 34,
+        "valid": 26,
+        "duplicates": 3,
+        "quarantined": 8,
+        "late": 2,
+        "new_valid": 23
+      },
+      "table_row_counts": {
+        "sales_windows": 3,
+        "product_activity": 4,
+        "customer_conversion": 3,
+        "event_stats": 1
+      }
+    },
+    "silver_count": 23,
+    "expected_silver_count": 23
+  },
+  "details": {
+    "sales": {},
+    "product": {},
+    "conversion": {}
+  },
+  "replay": {
+    "bronze_rows": 68,
+    "silver_rows": 23,
+    "gold_unchanged": true,
+    "stats": {
+      "batches": 2,
+      "ingested": 68,
+      "valid": 52,
+      "duplicates": 29,
+      "quarantined": 16,
+      "late": 4,
+      "new_valid": 23
+    }
+  },
+  "passed": true,
+  "failed_checks": []
+}
