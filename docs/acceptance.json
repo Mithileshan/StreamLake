@@ -1,5 +1,5 @@
 {
-  "namespace": "acceptance-3efc7c1d",
+  "namespace": "acceptance-4d30d662",
   "synthetic_data": true,
   "workload_design": {
     "total": 34,
@@ -59,6 +59,7 @@
   },
   "checks": {
     "bronze_ingests_all_produced_once": true,
+    "silver_mid_batch_failure_recovered_without_duplicate_stats": true,
     "silver_event_ids_match_independent_reference": true,
     "silver_late_rows": true,
     "quarantine_reasons_match_reference": true,
@@ -70,14 +71,22 @@
     "replay_increments_duplicate_stats": true
   },
   "recovery": {
-    "bronze_rows_after_interrupt": 34,
+    "bronze_rows_after_interrupt": 3,
     "bronze_rows_after_restart": 34,
     "bronze_distinct_offsets_after_restart": 34,
-    "interrupted_mid_ingestion": false
+    "interrupted_mid_ingestion": true,
+    "stop_point": "after partial committed Bronze micro-batch, before remaining Kafka offsets were consumed"
+  },
+  "silver_failure_injection": {
+    "failure_raised": true,
+    "failure_type": "StreamingQueryException",
+    "stats_rows_after_failed_batch": 1,
+    "stats_rows_after_restart": 1,
+    "distinct_stats_keys": 1
   },
   "run1": {
     "summary": {
-      "namespace": "acceptance-3efc7c1d",
+      "namespace": "acceptance-4d30d662",
       "synthetic_data": true,
       "window_seconds": 60,
       "watermark_seconds": 120,

@@ -8,12 +8,12 @@
   "watermark_seconds": 300,
   "window_seconds": 300,
   "environment": {
-    "commit": "3a61c42f9ad42643d8e5f93068fccf96298ddfd5",
+    "commit": "a10899c2a296a6e2a86ca3bc4b719455b278cb34",
     "execution_environment": "docker-compose runner container",
     "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.36",
-    "hostname": "7f52e54d11b4",
+    "hostname": "029a599d9926",
     "cpu_count": 4,
-    "memory_mb": 15982,
+    "memory_mb": 15983,
     "python": "3.11.18",
     "pyspark": "3.5.5",
     "delta_spark": "3.2.1",
@@ -23,14 +23,14 @@
   },
   "measurements": {
     "events_produced": 10000,
-    "producer_delivery_seconds": 1.3,
-    "producer_only_throughput_eps": 7692.2,
-    "bronze_ingestion_seconds": 7.337,
-    "silver_processing_seconds": 11.145,
-    "gold_processing_seconds": 11.567,
-    "end_to_end_seconds": 31.35,
-    "end_to_end_throughput_eps": 319.0,
-    "processing_completion_to_gold_commit_seconds": 30.05,
+    "producer_delivery_seconds": 0.34,
+    "producer_only_throughput_eps": 29399.8,
+    "bronze_ingestion_seconds": 11.392,
+    "silver_processing_seconds": 15.664,
+    "gold_processing_seconds": 16.336,
+    "end_to_end_seconds": 43.732,
+    "end_to_end_throughput_eps": 228.7,
+    "processing_completion_to_gold_commit_seconds": 43.392,
     "events_ingested_bronze": 10000,
     "valid_unique_silver_records": 9700,
     "duplicate_records": 100,
@@ -39,26 +39,26 @@
     "gold_query_latency": {
       "sales_totals": {
         "iterations": 5,
-        "median_ms": 367.67,
-        "min_ms": 272.15,
-        "max_ms": 1754.14
+        "median_ms": 562.96,
+        "min_ms": 505.3,
+        "max_ms": 2260.76
       },
       "top_products": {
         "iterations": 5,
-        "median_ms": 308.79,
-        "min_ms": 251.35,
-        "max_ms": 1221.37
+        "median_ms": 439.2,
+        "min_ms": 341.06,
+        "max_ms": 1715.21
       },
       "conversion_trend": {
         "iterations": 5,
-        "median_ms": 298.97,
-        "min_ms": 258.54,
-        "max_ms": 1169.74
+        "median_ms": 607.17,
+        "min_ms": 492.33,
+        "max_ms": 1694.25
       }
     },
     "recovery": {
       "replayed_messages": 1000,
-      "recovery_seconds_including_replay": 9.564,
+      "recovery_seconds_including_replay": 12.901,
       "silver_rows_after_replay": 9700,
       "gold_unchanged_after_replay": true,
       "duplicates_after_replay": 1080

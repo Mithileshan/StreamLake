@@ -12,7 +12,7 @@ machine, so all infrastructure-dependent verification runs in GitHub-hosted CI.
 1. Build Spark image.
 2. Start Kafka and LocalStack with health checks (`--wait`).
 3. `python -m pytest tests/unit -q` — 5 unit tests.
-4. `python -m tests.acceptance.acceptance` — 10 acceptance checks against real Kafka, Spark, Delta and S3.
+4. `python -m tests.acceptance.acceptance` — 11 acceptance checks against real Kafka, Spark, Delta and S3.
 5. `python -m benchmarks.run --events 10000 --seed 42` — benchmark with independent correctness checks.
 6. Start dashboard from exported evidence, capture Playwright screenshot.
 7. Upload `streamlake-evidence` artifact (`acceptance.json`, `benchmark.json`, screenshot) and logs on failure.
@@ -37,6 +37,7 @@ Watermark 120 s, window 60 s.
 | `silver_event_ids_match_independent_reference` | passed (23 event IDs) |
 | `silver_late_rows` | passed (2 late rows) |
 | `quarantine_reasons_match_reference` | passed (8 rows; reasons: malformed_json 2, missing_event_id 1, unknown_event_type 1, unsupported_schema_version 1, missing_channel_v2 1, missing_order_id 1, invalid_amount 1) |
+| `silver_mid_batch_failure_recovered_without_duplicate_stats` | passed |
 | `silver_stats_counts` | passed |
 | `gold_sales_windows_match_reference` | passed (3 windows) |
 | `gold_product_activity_matches_reference` | passed |
@@ -57,7 +58,7 @@ generator determinism and acceptance workload properties, and validation helpers
 
 ## Evidence artifacts
 
-- `docs/acceptance.json` — full acceptance evidence from CI run at commit `3a61c42f9ad42643d8e5f93068fccf96298ddfd5`.
+- `docs/acceptance.json` — full acceptance evidence from CI run at commit `a10899c2a296a6e2a86ca3bc4b719455b278cb34`.
 - `benchmarks/results_10000_events.json` — benchmark evidence from the same CI run.
 - `docs/screenshots/streamlake_dashboard.png` — dashboard screenshot from CI.
 

@@ -206,31 +206,31 @@ The acceptance test uses a fixed 34-message workload (23 valid unique — 21 non
 watermark — 3 duplicates, 8 invalid: 2 malformed JSON and 6 schema-invalid) with watermark 120 s and window
 60 s, and compares all layers against an independent Python reference calculator (`tests/acceptance/reference.py`).
 It verifies Bronze offset uniqueness, Silver event IDs, late rows, quarantine reasons, Gold sales/product/
-conversion windows, checkpoint restart and replay idempotency. Latest result: 10/10 checks passed
-(`docs/acceptance.json`).
+conversion windows, partial Bronze micro-batch restart, Silver post-write failure recovery and replay
+idempotency. Latest result: 11/11 checks passed (`docs/acceptance.json`).
 
 ## Actual benchmark results
 
-GitHub-hosted Docker Compose runner, commit `3a61c42f9ad42643d8e5f93068fccf96298ddfd5`, 4 vCPU / 15,982 MB RAM,
+GitHub-hosted Docker Compose runner, commit `a10899c2a296a6e2a86ca3bc4b719455b278cb34`, 4 vCPU / 15,982 MB RAM,
 Python 3.11.18, Spark 3.5.5, Delta 3.2.1, OpenJDK 17, Spark master `local[2]`, 4 shuffle partitions, Kafka 3
 partitions, seed 42, 1 repetition, watermark/window 300 s (full JSON in `benchmarks/results_10000_events.json`):
 
 | Measurement | Value |
 | --- | --- |
 | Events produced | 10,000 |
-| Producer delivery duration (not pipeline throughput) | 1.30 s (7,692 eps producer-only) |
-| Bronze ingestion duration | 7.337 s |
-| Silver processing duration | 11.145 s |
-| Gold processing duration | 11.567 s |
-| End-to-end duration | 31.35 s |
-| End-to-end throughput (produced → Gold) | 319.0 events/s |
+| Producer delivery duration (not pipeline throughput) | 0.340 s (29,399.8 eps producer-only) |
+| Bronze ingestion duration | 11.392 s |
+| Silver processing duration | 15.664 s |
+| Gold processing duration | 16.336 s |
+| End-to-end duration | 43.732 s |
+| End-to-end throughput (produced → Gold) | 228.7 events/s |
 | Events ingested in Bronze | 10,000 |
 | Valid unique Silver records | 9,700 |
 | Duplicate records | 100 |
 | Quarantined records | 200 |
 | Late records | 0 |
-| Recovery replay (1,000 messages replayed) | 9.564 s; Silver rows remain 9,700; Gold unchanged; duplicates counted 1,080 |
-| Gold query median latency (`sales_totals` / `top_products` / `conversion_trend`) | 367.67 ms / 308.79 ms / 298.97 ms |
+| Recovery replay (1,000 messages replayed) | 12.901 s; Silver rows remain 9,700; Gold unchanged; duplicates counted 1,080 |
+| Gold query median latency (`sales_totals` / `top_products` / `conversion_trend`) | 562.96 ms / 439.20 ms / 607.17 ms |
 
 Correctness against the independent reference calculator passed for Silver, duplicates, quarantine, late counts,
 Gold sales, product and conversion. Workload sizes 50,000 and 100,000 are supported by the CLI but were not
