@@ -93,6 +93,8 @@ def start_bronze(spark, cfg, *, processing_time=None, max_offsets=None):
         .option("startingOffsets", "earliest")
         .option("failOnDataLoss", "false")
     )
+    if max_offsets:
+        reader = reader.option("maxOffsetsPerTrigger", max_offsets)
     raw = reader.load()
     df = raw.select(
         F.col("topic").alias("topic"),
@@ -110,8 +112,6 @@ def start_bronze(spark, cfg, *, processing_time=None, max_offsets=None):
         .outputMode("append")
         .partitionBy("ingestion_date")
     )
-    if max_offsets:
-        writer = writer.option("maxOffsetsPerTrigger", max_offsets)
     if processing_time:
         writer = writer.trigger(processingTime=processing_time)
     else:
@@ -277,13 +277,6 @@ def _silver_batch(spark, cfg, batch_df, batch_id, run_id):
                     new_rows.alias("s"), "t.event_id = s.event_id"
                 ).whenNotMatchedInsertAll().execute()
 
-    # Fault injection for crash recovery tests: fail after business and stats
-    # writes but before foreachBatch returns (therefore before checkpoint commit).
-    global _SILVER_FAILURE_INJECTED
-    if os.getenv("STREAMLAKE_INJECT_SILVER_FAILURE") == "1" and not _SILVER_FAILURE_INJECTED:
-        _SILVER_FAILURE_INJECTED = True
-        raise RuntimeError("injected mid-batch failure after Silver and stats writes")
-
     stats_df = spark.createDataFrame(
         [
             (
@@ -307,14 +300,24 @@ def _silver_batch(spark, cfg, batch_df, batch_id, run_id):
         "duplicates", "quarantined", "late", "new_valid",
     )
     # Batch id is stable across a checkpoint retry. Key stats by layer and batch_id
-    # so a crash after this write and before checkpoint commit does not add a second
-    # row when the same batch is replayed with a new process run_id.
-    upsert(
-        spark,
-        stats_df,
-        cfg.path("gold", "event_stats"),
-        "t.layer = s.layer AND t.batch_id = s.batch_id",
-    )
+    # and keep the first completed stats row for that batch. If a retry replays a
+    # batch whose Silver rows were already written, the retry sees zero new rows;
+    # preserving the first stats row keeps the original batch accounting correct.
+    stats_path = cfg.path("gold", "event_stats")
+    if not delta_exists(spark, stats_path):
+        stats_df.write.format("delta").mode("append").save(stats_path)
+    else:
+        DeltaTable.forPath(spark, stats_path).alias("t").merge(
+            stats_df.alias("s"),
+            "t.layer = s.layer AND t.batch_id = s.batch_id",
+        ).whenNotMatchedInsertAll().execute()
+
+    # Fault injection for crash recovery tests: fail after business and stats
+    # writes but before foreachBatch returns (therefore before checkpoint commit).
+    global _SILVER_FAILURE_INJECTED
+    if os.getenv("STREAMLAKE_INJECT_SILVER_FAILURE") == "1" and not _SILVER_FAILURE_INJECTED:
+        _SILVER_FAILURE_INJECTED = True
+        raise RuntimeError("injected mid-batch failure after Silver and stats writes")
 
 
 def run_silver(spark, cfg, run_id=None):
